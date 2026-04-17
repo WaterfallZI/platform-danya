@@ -110,6 +110,30 @@ class UsageLog(db.Model):
                 'created_at': self.created_at.isoformat() if self.created_at else None}
 
 
+PLAN_PRICES = {
+    'pro':   {'credits': 1000, 'price': 299,  'label': 'Pro'},
+    'max':   {'credits': 5000, 'price': 999,  'label': 'Max'},
+    'ultra': {'credits': -1,   'price': 2999, 'label': 'Ultra'},
+}
+
+class Transaction(db.Model):
+    __tablename__ = 'transactions'
+    id         = db.Column(db.Integer, primary_key=True)
+    user_id    = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    plan       = db.Column(db.String(20))
+    amount     = db.Column(db.Integer)
+    status     = db.Column(db.String(20), default='pending')
+    order_id   = db.Column(db.String(64), unique=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    paid_at    = db.Column(db.DateTime)
+
+    def to_dict(self):
+        return {'id': self.id, 'plan': self.plan, 'amount': self.amount,
+                'status': self.status, 'order_id': self.order_id,
+                'created_at': self.created_at.isoformat() if self.created_at else None,
+                'paid_at': self.paid_at.isoformat() if self.paid_at else None}
+
+
 with app.app_context():
     db.create_all()
     if not User.query.filter_by(email=ADMIN_EMAIL).first():
@@ -365,29 +389,6 @@ def get_recent_usage(user):
 # ── Billing / HQD Pays ───────────────────────────────────────────────
 HQDPAYS_URL    = os.environ.get('HQDPAYS_URL', 'https://hqdpays.up.railway.app')
 HQDPAYS_SECRET = os.environ.get('HQDPAYS_SECRET', 'hqd-secret-2026')
-
-PLAN_PRICES = {
-    'pro':   {'credits': 1000, 'price': 299,  'label': 'Pro'},
-    'max':   {'credits': 5000, 'price': 999,  'label': 'Max'},
-    'ultra': {'credits': -1,   'price': 2999, 'label': 'Ultra'},
-}
-
-class Transaction(db.Model):
-    __tablename__ = 'transactions'
-    id         = db.Column(db.Integer, primary_key=True)
-    user_id    = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
-    plan       = db.Column(db.String(20))
-    amount     = db.Column(db.Integer)  # in rubles
-    status     = db.Column(db.String(20), default='pending')  # pending, paid, failed
-    order_id   = db.Column(db.String(64), unique=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    paid_at    = db.Column(db.DateTime)
-
-    def to_dict(self):
-        return {'id': self.id, 'plan': self.plan, 'amount': self.amount,
-                'status': self.status, 'order_id': self.order_id,
-                'created_at': self.created_at.isoformat() if self.created_at else None,
-                'paid_at': self.paid_at.isoformat() if self.paid_at else None}
 
 
 @app.route('/api/billing/checkout', methods=['POST'])
