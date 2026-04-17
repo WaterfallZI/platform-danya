@@ -321,6 +321,47 @@ def delete_user(user):
     return jsonify({'success': True})
 
 
+# ── Stats ─────────────────────────────────────────────────────────────
+@app.route('/api/stats')
+@login_required
+def get_stats(user):
+    total_requests = UsageLog.query.filter_by(user_id=user.id).count()
+    credits_used   = db.session.query(db.func.sum(UsageLog.credits)).filter_by(user_id=user.id).scalar() or 0
+    api_keys_count = ApiKey.query.filter_by(user_id=user.id, is_active=True).count()
+    plan_info      = PLANS.get(user.plan or 'free', PLANS['free'])
+    credits_total  = plan_info['credits']
+    credits_remaining = user.credits if user.plan != 'ultra' else -1
+
+    # Daily requests for last 7 days
+    daily = []
+    for i in range(6, -1, -1):
+        day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=i)
+        day_end   = day_start + timedelta(days=1)
+        count = UsageLog.query.filter(
+            UsageLog.user_id == user.id,
+            UsageLog.created_at >= day_start,
+            UsageLog.created_at < day_end
+        ).count()
+        daily.append(count)
+
+    return jsonify({
+        'total_requests':    total_requests,
+        'credits_used':      credits_used,
+        'credits_remaining': credits_remaining,
+        'credits_total':     credits_total,
+        'api_keys_count':    api_keys_count,
+        'plan':              user.plan or 'free',
+        'daily_requests':    daily,
+    })
+
+
+@app.route('/api/usage/recent')
+@login_required
+def get_recent_usage(user):
+    logs = UsageLog.query.filter_by(user_id=user.id).order_by(UsageLog.created_at.desc()).limit(10).all()
+    return jsonify([l.to_dict() for l in logs])
+
+
 # ── Health ────────────────────────────────────────────────────────────
 @app.route('/api/health')
 def health():
