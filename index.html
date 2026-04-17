@@ -388,27 +388,27 @@ tr:hover td{background:var(--bg3)}
       <div class="cards-grid" id="stat-cards">
         <div class="stat-card skeleton-card" style="animation-delay:.0s">
           <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
-          <div class="stat-value" id="sc-requests">—</div>
+          <div class="stat-value" id="sc-requests">ï¿½</div>
           <div class="stat-label">Total Requests</div>
         </div>
         <div class="stat-card" style="animation-delay:.1s">
           <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-          <div class="stat-value" id="sc-credits">—</div>
+          <div class="stat-value" id="sc-credits">ï¿½</div>
           <div class="stat-label">Credits Used</div>
         </div>
         <div class="stat-card" style="animation-delay:.2s">
           <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>
-          <div class="stat-value" id="sc-keys">—</div>
+          <div class="stat-value" id="sc-keys">ï¿½</div>
           <div class="stat-label">API Keys</div>
         </div>
         <div class="stat-card" style="animation-delay:.3s">
           <div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
-          <div class="stat-value text-accent" id="sc-plan">—</div>
+          <div class="stat-value text-accent" id="sc-plan">ï¿½</div>
           <div class="stat-label">Current Plan</div>
         </div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">Requests — last 7 days</div>
+        <div class="chart-title">Requests ï¿½ last 7 days</div>
         <div class="bar-chart" id="bar-chart">
           <div class="inline-loader"><div class="loader"></div><span>Loading chart...</span></div>
         </div>
@@ -458,8 +458,8 @@ tr:hover td{background:var(--bg3)}
       <div class="settings-section" style="margin-bottom:20px">
         <h3>Credits</h3>
         <div class="flex justify-between items-center mb-3">
-          <span class="text-sm text-muted">Used: <span id="usage-used" class="text-accent font-mono">—</span></span>
-          <span class="text-sm text-muted">Remaining: <span id="usage-remaining" class="font-mono">—</span></span>
+          <span class="text-sm text-muted">Used: <span id="usage-used" class="text-accent font-mono">ï¿½</span></span>
+          <span class="text-sm text-muted">Remaining: <span id="usage-remaining" class="font-mono">ï¿½</span></span>
         </div>
         <div class="progress-wrap"><div class="progress-bar" id="usage-bar" style="width:0%"></div></div>
         <div class="text-xs text-muted mt-2" id="usage-plan-label">Loading...</div>
@@ -493,6 +493,15 @@ tr:hover td{background:var(--bg3)}
           <thead><tr><th>Model</th><th>Credits</th><th>Date</th></tr></thead>
           <tbody id="usage-tbody">
             <tr><td colspan="3"><div style="padding:16px"><div class="skeleton sk-line w80"></div><div class="skeleton sk-line w60"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-card" style="margin-top:20px">
+        <div class="table-header"><div class="table-title">Payment History</div></div>
+        <table>
+          <thead><tr><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody id="tx-tbody">
+            <tr><td colspan="4"><div style="padding:16px"><div class="skeleton sk-line w80"></div></div></td></tr>
           </tbody>
         </table>
       </div>
@@ -587,7 +596,7 @@ tr:hover td{background:var(--bg3)}
       <input class="form-input" id="new-key-name" type="text" placeholder="e.g. Production, My App"/>
     </div>
     <div class="key-reveal-wrap" id="key-reveal-wrap">
-      <p class="text-sm text-muted mb-3">Copy your key now — it won't be shown again.</p>
+      <p class="text-sm text-muted mb-3">Copy your key now ï¿½ it won't be shown again.</p>
       <div class="key-reveal" id="key-reveal-value"></div>
       <button class="btn btn-secondary btn-sm mt-2" onclick="copyKeyReveal()">
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -866,13 +875,16 @@ function closeModal(id){document.getElementById(id).classList.remove('open');}
 //  Usage & Billing 
 async function loadUsage(){
   try{
-    const r=await fetch('/api/usage',{credentials:'include'});
+    const [r, rt] = await Promise.all([
+      fetch('/api/usage',{credentials:'include'}),
+      fetch('/api/billing/transactions',{credentials:'include'})
+    ]);
     if(!r.ok)throw new Error();
     const d=await r.json();
     const used=d.total_credits_used||0;
-    const total=currentUser?.plan==='ultra'?-1:(currentUser?.credits||0)+used;
     document.getElementById('usage-used').textContent=used;
     document.getElementById('usage-remaining').textContent=currentUser?.plan==='ultra'?'Unlimited':(currentUser?.credits||0);
+    const total=(currentUser?.credits||0)+used;
     const pct=total>0?Math.min((used/total)*100,100):0;
     setTimeout(()=>document.getElementById('usage-bar').style.width=pct+'%',100);
     document.getElementById('usage-plan-label').textContent=`Plan: ${(currentUser?.plan||'free').toUpperCase()}  ${currentUser?.plan==='ultra'?'Unlimited credits':total+' total credits'}`;
@@ -883,13 +895,66 @@ async function loadUsage(){
     });
     // Render usage table
     const tb=document.getElementById('usage-tbody');
-    if(!d.logs||!d.logs.length){tb.innerHTML='<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text3)">No usage yet</td></tr>';return;}
-    tb.innerHTML=d.logs.map(l=>`<tr><td class="font-mono text-sm">${escHtml(l.model||'')}</td><td><span class="badge badge-green">${l.credits||1}</span></td><td class="text-muted text-sm">${formatDate(l.created_at)}</td></tr>`).join('');
+    if(!d.logs||!d.logs.length){tb.innerHTML='<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text3)">No usage yet</td></tr>';}
+    else{tb.innerHTML=d.logs.map(l=>`<tr><td class="font-mono text-sm">${escHtml(l.model||'')}</td><td><span class="badge badge-green">${l.credits||1}</span></td><td class="text-muted text-sm">${formatDate(l.created_at)}</td></tr>`).join('');}
+    // Transactions
+    if(rt.ok){
+      const txs=await rt.json();
+      const txTb=document.getElementById('tx-tbody');
+      if(txTb){
+        if(!txs.length){txTb.innerHTML='<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text3)">No transactions yet</td></tr>';}
+        else{txTb.innerHTML=txs.map(t=>`<tr><td>${escHtml(t.plan||'')}</td><td>${t.amount||0} â‚½</td><td><span class="badge ${t.status==='paid'?'badge-green':t.status==='pending'?'badge-orange':'badge-red'}">${t.status}</span></td><td class="text-muted text-sm">${formatDate(t.created_at)}</td></tr>`).join('');}
+      }
+    }
   }catch{document.getElementById('usage-plan-label').textContent='Failed to load usage';}
 }
 function selectPlan(plan){
   if(plan===currentUser?.plan){showToast('This is your current plan','info');return;}
-  showToast('Contact support to upgrade your plan','info');
+  if(plan==='free'){showToast('Free plan is available on signup','info');return;}
+  doBillingCheckout(plan);
+}
+async function doBillingCheckout(plan){
+  const planNames={pro:'Pro',max:'Max',ultra:'Ultra'};
+  const planPrices={pro:'299 â‚½',max:'999 â‚½',ultra:'2999 â‚½'};
+  const planCredits={pro:'1,000 credits',max:'5,000 credits',ultra:'Unlimited'};
+  // Show confirmation modal
+  const confirmed=await showConfirmModal(
+    `Upgrade to ${planNames[plan]}`,
+    `${planCredits[plan]} Â· ${planPrices[plan]}/month`,
+    'Proceed to payment'
+  );
+  if(!confirmed)return;
+  try{
+    const r=await fetch('/api/billing/checkout',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan})});
+    const d=await r.json();
+    if(r.ok&&d.url){
+      // Open payment page
+      window.location.href=d.url;
+    }else{
+      showToast(d.error||'Failed to create checkout','error');
+    }
+  }catch{showToast('Network error','error');}
+}
+function showConfirmModal(title,subtitle,btnText){
+  return new Promise(resolve=>{
+    const overlay=document.createElement('div');
+    overlay.className='modal-overlay open';
+    overlay.innerHTML=`<div class="modal" style="text-align:center">
+      <div style="width:56px;height:56px;background:var(--accent-dim);border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div style="font-size:18px;font-weight:700;margin-bottom:6px">${title}</div>
+      <div style="font-size:14px;color:var(--text2);margin-bottom:24px">${subtitle}</div>
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn btn-secondary" id="confirm-cancel">Cancel</button>
+        <button class="btn btn-primary" id="confirm-ok">${btnText}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(overlay);
+    overlay.querySelector('#confirm-ok').onclick=()=>{overlay.remove();resolve(true);};
+    overlay.querySelector('#confirm-cancel').onclick=()=>{overlay.remove();resolve(false);};
+    overlay.onclick=e=>{if(e.target===overlay){overlay.remove();resolve(false);}};
+  });
 }
 
 //  Models 

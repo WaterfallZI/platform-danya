@@ -362,6 +362,123 @@ def get_recent_usage(user):
     return jsonify([l.to_dict() for l in logs])
 
 
+# ── Billing / HQD Pays ───────────────────────────────────────────────
+HQDPAYS_URL    = os.environ.get('HQDPAYS_URL', 'https://hqdpays.up.railway.app')
+HQDPAYS_SECRET = os.environ.get('HQDPAYS_SECRET', 'hqd-secret-2026')
+
+PLAN_PRICES = {
+    'pro':   {'credits': 1000, 'price': 299,  'label': 'Pro'},
+    'max':   {'credits': 5000, 'price': 999,  'label': 'Max'},
+    'ultra': {'credits': -1,   'price': 2999, 'label': 'Ultra'},
+}
+
+class Transaction(db.Model):
+    __tablename__ = 'transactions'
+    id         = db.Column(db.Integer, primary_key=True)
+    user_id    = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    plan       = db.Column(db.String(20))
+    amount     = db.Column(db.Integer)  # in rubles
+    status     = db.Column(db.String(20), default='pending')  # pending, paid, failed
+    order_id   = db.Column(db.String(64), unique=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    paid_at    = db.Column(db.DateTime)
+
+    def to_dict(self):
+        return {'id': self.id, 'plan': self.plan, 'amount': self.amount,
+                'status': self.status, 'order_id': self.order_id,
+                'created_at': self.created_at.isoformat() if self.created_at else None,
+                'paid_at': self.paid_at.isoformat() if self.paid_at else None}
+
+
+@app.route('/api/billing/checkout', methods=['POST'])
+@login_required
+def billing_checkout(user):
+    d = request.get_json(silent=True) or {}
+    plan = d.get('plan', 'pro')
+    if plan not in PLAN_PRICES:
+        return jsonify({'error': 'Invalid plan'}), 400
+
+    plan_info = PLAN_PRICES[plan]
+    order_id  = 'danya-' + secrets.token_hex(12)
+
+    # Save pending transaction
+    tx = Transaction(user_id=user.id, plan=plan,
+                     amount=plan_info['price'], order_id=order_id, status='pending')
+    db.session.add(tx); db.session.commit()
+
+    # Build HQD Pays URL
+    callback_url = os.environ.get('PLATFORM_URL', 'https://platform-danya.up.railway.app')
+    pay_url = (
+        f"{HQDPAYS_URL}/pay"
+        f"?order_id={order_id}"
+        f"&amount={plan_info['price']}"
+        f"&description=Danya+AI+{plan_info['label']}+Plan"
+        f"&callback={callback_url}/api/billing/webhook"
+        f"&success={callback_url}/billing/success?order={order_id}"
+        f"&fail={callback_url}/billing/fail"
+    )
+
+    return jsonify({'url': pay_url, 'order_id': order_id, 'amount': plan_info['price']})
+
+
+@app.route('/api/billing/webhook', methods=['POST'])
+def billing_webhook():
+    d = request.get_json(silent=True) or {}
+    secret = d.get('secret', '')
+    order_id = d.get('order_id', '')
+    status   = d.get('status', '')
+
+    if secret != HQDPAYS_SECRET:
+        return jsonify({'error': 'Invalid secret'}), 403
+
+    tx = Transaction.query.filter_by(order_id=order_id).first()
+    if not tx:
+        return jsonify({'error': 'Order not found'}), 404
+
+    if status == 'paid' and tx.status != 'paid':
+        tx.status = 'paid'
+        tx.paid_at = datetime.utcnow()
+        user = db.session.get(User, tx.user_id)
+        if user:
+            user.plan = tx.plan
+            plan_info = PLAN_PRICES.get(tx.plan, {})
+            if tx.plan == 'ultra':
+                user.credits = -1
+            else:
+                user.credits = plan_info.get('credits', 0)
+            log = UsageLog(user_id=user.id, model=f'plan_upgrade_{tx.plan}', credits=0)
+            db.session.add(log)
+        db.session.commit()
+    elif status == 'failed':
+        tx.status = 'failed'
+        db.session.commit()
+
+    return jsonify({'ok': True})
+
+
+@app.route('/api/billing/transactions')
+@login_required
+def billing_transactions(user):
+    txs = Transaction.query.filter_by(user_id=user.id).order_by(Transaction.created_at.desc()).limit(20).all()
+    return jsonify([t.to_dict() for t in txs])
+
+
+@app.route('/api/billing/status/<order_id>')
+@login_required
+def billing_status(user, order_id):
+    tx = Transaction.query.filter_by(order_id=order_id, user_id=user.id).first()
+    if not tx: return jsonify({'error': 'Not found'}), 404
+    return jsonify(tx.to_dict())
+
+
+@app.route('/billing/success')
+def billing_success():
+    return send_from_directory('.', 'billing-success.html')
+
+@app.route('/billing/fail')
+def billing_fail():
+    return send_from_directory('.', 'index.html')
+
 # ── Health ────────────────────────────────────────────────────────────
 @app.route('/api/health')
 def health():
