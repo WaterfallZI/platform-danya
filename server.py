@@ -407,7 +407,7 @@ def billing_checkout(user):
                      amount=plan_info['price'], order_id=order_id, status='pending')
     db.session.add(tx); db.session.commit()
 
-    # Build HQD Pays URL
+    # Build HQD Pays URL — pass all params so hqdpays can auto-create the order
     callback_url = os.environ.get('PLATFORM_URL', 'https://platform-danya.up.railway.app')
     pay_url = (
         f"{HQDPAYS_URL}/pay"
